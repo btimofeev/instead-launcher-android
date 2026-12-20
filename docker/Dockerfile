@@ -19,12 +19,14 @@
 #   ./docker/build.sh bash                       # interactive shell
 #   ./docker/build.sh --rebuild                  # force a rebuild of the image
 #
-# The script runs the container with --user "$(id -u):$(id -g)", so the user
-# inside matches the user that launched the container: project files created
-# under /workspace (build outputs, downloaded native sources) stay owned by
-# the host user instead of root. The ~/.gradle-docker mount becomes the
-# container's HOME: GRADLE_USER_HOME (=~/.gradle) and ~/.android (debug
-# keystore is generated once and then reused) both live there and persist.
+# The script runs the container with --user "$(id -u):$(id -g)" plus the
+# cimg SDK group (circleci, gid 1002), so the user inside matches the user
+# that launched the container and can still read the preinstalled SDK/NDK.
+# Project files created under /workspace (build outputs, downloaded native
+# sources) stay owned by the host user instead of root. The ~/.gradle-docker
+# mount becomes the container's HOME: GRADLE_USER_HOME (=~/.gradle) and
+# ~/.android (debug keystore is generated once and reused) live there and
+# persist.
 #
 # local.properties is gitignored (absent from a fresh clone), so AGP normally
 # picks up ANDROID_HOME inside the container. When mounting the working tree,
@@ -32,14 +34,24 @@
 # the build — the second mount above overlays it with local.properties.docker,
 # which sets sdk.dir to the container's /opt/android-sdk instead.
 
-# JDK 25 is required by the Gradle version in use (Java 21 bytecode is set
-# per-module). Fall back to `eclipse-temurin:25-jdk` if the -noble tag is not
-# available on your registry.
-FROM eclipse-temurin:25-jdk-noble
+# Base image already includes Android SDK + NDK (NDK 29.0.14206865, Android 36,
+# build-tools 36.0.0) compatible with gradle/libs.versions.toml.
+FROM cimg/android:2026.12.1-ndk
 
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Project requires JDK 25; cimg installs it but defaults to JDK 21.
+RUN sudo update-java-alternatives -s java-1.25.0-openjdk-amd64 || true
+ENV JAVA_HOME=/usr/lib/jvm/java-1.25.0-openjdk-amd64
+ENV JDK_HOME=$JAVA_HOME
+ENV JRE_HOME=$JAVA_HOME
+ENV PATH="$JAVA_HOME/bin:$PATH"
+
+# Keep SDK at the path expected by docker/local.properties.docker and build.sh.
 ENV ANDROID_HOME=/opt/android-sdk
 ENV ANDROID_SDK_ROOT=$ANDROID_HOME
-ENV DEBIAN_FRONTEND=noninteractive
+RUN sudo ln -sfn /home/circleci/android-sdk "$ANDROID_HOME"
+ENV PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools"
 
 # The container runs as the host user (see --user in docker/build.sh), so give
 # it a writeable HOME. On the host this whole directory is bound from
@@ -47,60 +59,38 @@ ENV DEBIAN_FRONTEND=noninteractive
 # so the container also works without that mount.
 ENV HOME=/home/build
 ENV GRADLE_USER_HOME=$HOME/.gradle
-RUN mkdir -p "$HOME" && chmod 0777 "$HOME"
+RUN sudo mkdir -p "$HOME" && sudo chmod 0777 "$HOME"
 
 # System dependencies:
 #   make / g++   — LuaJIT is cross-compiled via GNU make with the NDK toolchain
 #   gcc-multilib — 32-bit host C compiler required for the armeabi-v7a/x86 ABIs
-#   curl / git   — dependency downloads and the opencode installer
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates \
-        curl \
+RUN sudo apt-get update && sudo apt-get install -y --no-install-recommends \
         g++-multilib \
         gcc-multilib \
-        git \
         libc6-dev-i386 \
         make \
-        unzip \
-        zip \
-    && rm -rf /var/lib/apt/lists/*
+    && sudo rm -rf /var/lib/apt/lists/*
 
-# Android SDK command-line tools
-ARG CMDLINE_TOOLS_VERSION=11076708
-RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
-    && curl -fsSL -o /tmp/cmdline-tools.zip \
-        "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip" \
-    && unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools \
-    && mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
-    && rm -rf /tmp/cmdline-tools /tmp/cmdline-tools.zip
-
-ENV PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools"
-
-# Component versions come from gradle/libs.versions.toml (see AGENTS.md).
-# cmake;3.22.1 is AGP's default CMake version and gets provisioned even when a
-# module pins cmake.version to 3.31.0 — install both so nothing needs to be
-# downloaded at build time.
+# CMake versions required by the project (AGP default 3.22.1 + module-pinned 3.31.0).
 RUN yes | sdkmanager --licenses >/dev/null 2>&1 || true \
-    && sdkmanager \
-        "platform-tools" \
-        "platforms;android-36" \
-        "build-tools;36.0.0" \
-        "ndk;29.0.14206865" \
-        "cmake;3.22.1" \
-        "cmake;3.31.0"
+    && sdkmanager "cmake;3.22.1" "cmake;3.31.0"
 
-# The container runs as the host user (--user in docker/build.sh), while the
-# SDK is installed by root during the build. AGP may still want to add SDK
-# components at build time, so keep the tree writable by any user.
-RUN chmod -R a+w "$ANDROID_HOME"
+# Allow the circleci group (gid 1002, passed via --group-add in build.sh)
+# to traverse /home/circleci and write new SDK components/licenses without
+# a slow recursive chmod across the entire NDK.
+RUN sudo chmod g+x /home/circleci \
+    && sudo chmod g+w /home/circleci/android-sdk \
+    && sudo mkdir -p /home/circleci/android-sdk/{licenses,build-tools,platforms,cmake,ndk,extras} \
+    && sudo chgrp 1002 /home/circleci/android-sdk /home/circleci/android-sdk/{licenses,build-tools,platforms,cmake,ndk,extras} \
+    && sudo chmod g+w /home/circleci/android-sdk/{licenses,build-tools,platforms,cmake,ndk,extras}
+
 
 # opencode CLI (standalone binary; no Node.js needed). The wrapper script runs
 # the container as the host user, so opencode must live in a world-readable
 # location instead of /root.
 RUN curl -fsSL https://opencode.ai/install | bash \
-    && mkdir -p /opt/opencode \
-    && cp -a "$HOME/.opencode/." /opt/opencode/ \
-    && ln -sf /opt/opencode/bin/opencode /usr/local/bin/opencode
+    && sudo mv "$HOME/.opencode" /opt/opencode \
+    && sudo ln -sf /opt/opencode/bin/opencode /usr/local/bin/opencode
 
 # The project root on the host is mounted here via `-v`.
 WORKDIR /workspace

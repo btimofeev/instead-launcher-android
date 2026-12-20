@@ -126,8 +126,10 @@ GRADLE_CACHE="${GRADLE_CACHE_DIR:-$HOME/.gradle-docker}"
 mkdir -p "$GRADLE_CACHE"
 
 # Run the container as the host user so files created in /workspace and
-# $GRADLE_CACHE are owned by the current user, not root.
+# $GRADLE_CACHE are owned by the current user, not root. The extra cimg SDK
+# group (circleci, gid 1002) makes the preinstalled SDK/NDK readable.
 UID_GID="$(id -u):$(id -g)"
+SDK_GID=1002
 
 MOUNTS=(
     -v "$REPO_ROOT":/workspace
@@ -158,6 +160,7 @@ fi
 
 exec docker run --rm "${TTY_ARGS[@]}" \
     --user "$UID_GID" \
+    --group-add "$SDK_GID" \
     "${MOUNTS[@]}" \
     -w /workspace \
     "$IMAGE_TAG" \
