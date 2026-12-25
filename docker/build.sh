@@ -31,6 +31,7 @@ working directory = the project root):
   /bin/bash -c '<cmd>'
                   run a one-off shell command, e.g.: /bin/bash -c 'ls'
   opencode        launch the opencode AI coding agent (TUI) inside the container
+  opencode update rebuild the image, refreshing the baked opencode CLI
 
 Mounts:
   <project root>                 -> /workspace                 the project
@@ -91,6 +92,11 @@ for arg in "$@"; do
     esac
 done
 
+if (( ${#CMD[@]} == 2 )) && [[ "${CMD[0]}" == "opencode" && "${CMD[1]}" == "update" ]]; then
+    docker build --build-arg "OPENCODE_UPDATE=$(date +%s)" -t "$IMAGE_TAG" "$SCRIPT_DIR"
+    exec docker run --rm "$IMAGE_TAG" opencode --version
+fi
+
 # Native sources live inside the project (mounted as /workspace), so we can
 # check on the host whether :instead:downloadDependencies is still needed.
 native_deps_present() {
@@ -141,7 +147,16 @@ MOUNTS=(
 # container, so `./docker/build.sh opencode` works without extra setup.
 HOST_OPENCODE_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
 if [[ -d "$HOST_OPENCODE_CONFIG" ]]; then
-    MOUNTS+=(-v "$HOST_OPENCODE_CONFIG":/home/build/.config/opencode)
+    MOUNTS+=(-v "$HOST_OPENCODE_CONFIG:/home/build/.config/opencode:ro")
+fi
+
+# API keys: .env in the opencode config dir, or forward host shell vars.
+ENV_ARGS=()
+ENV_FILE="$HOST_OPENCODE_CONFIG/.env"
+if [[ -f "$ENV_FILE" ]]; then
+    ENV_ARGS+=(--env-file "$ENV_FILE")
+else
+    echo "WARN: no API keys found (no $ENV_FILE, nothing exported)" >&2
 fi
 
 if (( REBUILD == 1 )); then
@@ -161,6 +176,7 @@ fi
 exec docker run --rm "${TTY_ARGS[@]}" \
     --user "$UID_GID" \
     --group-add "$SDK_GID" \
+    "${ENV_ARGS[@]+"${ENV_ARGS[@]}"}" \
     "${MOUNTS[@]}" \
     -w /workspace \
     "$IMAGE_TAG" \

@@ -88,6 +88,9 @@ RUN sudo chmod g+x /home/circleci \
 # opencode CLI (standalone binary; no Node.js needed). The wrapper script runs
 # the container as the host user, so opencode must live in a world-readable
 # location instead of /root.
+# Bump OPENCODE_UPDATE (e.g. --build-arg OPENCODE_UPDATE=$(date +%s)) to
+# force-refresh this layer without rebuilding the whole image.
+ARG OPENCODE_UPDATE=0
 RUN curl -fsSL https://opencode.ai/install | bash \
     && sudo mv "$HOME/.opencode" /opt/opencode \
     && sudo ln -sf /opt/opencode/bin/opencode /usr/local/bin/opencode
