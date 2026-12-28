@@ -22,13 +22,12 @@
 
     <string name="tv_controls_hint_title">Informoj pri regado</string>
     <string name="tv_controls_hint_intro">INSTEAD-ludoj estis kreitaj por komputilo kaj estas faritaj por klavaro kaj muso, do regi ilin per teleregilo estas iom nekutime.</string>
-    <string name="tv_controls_hint_modes">La ludo havas du regajn reĝimojn, inter kiuj vi povas ŝanĝi iam ajn — dufoje premante OK (la elektbutono en la mezo de la sagokruco):</string>
+    <string name="tv_controls_hint_modes">La ludo havas du regajn reĝimojn, inter kiuj vi povas ŝanĝi iam ajn — longe premante OK (la elektbutono en la mezo de la sagokruco):</string>
     <string name="tv_controls_hint_links_mode">Ligila reĝimo — la sagokruco movas la kursoron inter ligiloj, OK elektas la ligilon.</string>
     <string name="tv_controls_hint_cursor_mode">Kursora reĝimo — la sagokruco movas la kursoron al ajna loko de la ekrano, OK alklakas tie.</string>
     <string name="tv_controls_hint_fallback">Se la ludo ne funkcias en ligila reĝimo, ŝanĝu al kursora reĝimo.</string>
     <string name="tv_controls_hint_back_short">Mallonga premo de la butono Reen ŝanĝas inter la ĉefa luda teksto kaj la inventaro.</string>
-    <string name="tv_controls_hint_back_long">Longa premo de la butono Reen — eliro el la ludo.</string>
-    <string name="tv_controls_hint_menu">La INSTEAD-menuo malfermiĝas tenante la butonon OK.</string>
+    <string name="tv_controls_hint_back_long">Longa premo de la butono Reen malfermas la INSTEAD-menuon aŭ eliras el la ludo (laŭ la agordoj).</string>
     <string name="tv_controls_hint_parser">Iuj ludoj postulas tekstan enigon (parser-ludoj), bedaŭrinde, per ordinara teleregilo ne eblas ludi ilin, sed vi povas alkonekti klavaron al la televidilo aŭ uzi specialan teleregilon kun enkonstruita klavaro.</string>
     <string name="tv_controls_hint_got_it">Komprenite</string>
     <string name="tv_controls_hint_dont_show_again">Ne plu montri</string>

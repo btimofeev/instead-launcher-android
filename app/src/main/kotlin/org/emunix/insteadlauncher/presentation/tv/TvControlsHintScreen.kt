@@ -186,7 +186,6 @@ private fun TvControlsHintText(
             HintParagraph(text = stringResource(R.string.tv_controls_hint_fallback))
             HintParagraph(text = stringResource(R.string.tv_controls_hint_back_short))
             HintParagraph(text = stringResource(R.string.tv_controls_hint_back_long))
-            HintParagraph(text = stringResource(R.string.tv_controls_hint_menu))
             HintParagraph(text = stringResource(R.string.tv_controls_hint_parser))
         }
     }

@@ -9,8 +9,6 @@ package org.emunix.instead.ui
 import android.content.pm.ActivityInfo
 import android.graphics.Point
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -63,10 +61,6 @@ internal class InsteadActivity: SDLActivity() {
     )
 
     private var mouseMode = false
-    private var okTapClick: Runnable? = null
-    private var okTapDouble = false
-
-    private val uiHandler = Handler(Looper.getMainLooper())
 
     private lateinit var keyboardButton : ImageButton
 
@@ -114,11 +108,6 @@ internal class InsteadActivity: SDLActivity() {
         isTelevision = gameDefaultsApi.isTelevision()
         prefBackButton = preferenceProvider.backButton
         initKeyboard()
-    }
-
-    override fun onDestroy() {
-        resetOkTap()
-        super.onDestroy()
     }
 
     private fun initKeyboard() {
@@ -177,7 +166,7 @@ internal class InsteadActivity: SDLActivity() {
     private fun dispatchTvKeyEvent(event: KeyEvent): Boolean {
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> handleBackKey(event) {
-                if (isLongPress(event)) finish() else toggleFrame()
+                if (isLongPress(event)) performBackAction() else toggleFrame()
             }
             in tvOkKeyCodes -> handleTvOkKey(event)
             in tvDpadKeyCodes -> if (!handleMouseModeDpad(event)) {
@@ -206,25 +195,16 @@ internal class InsteadActivity: SDLActivity() {
             KeyEvent.ACTION_DOWN -> {
                 if (event.repeatCount == 0) {
                     keyDispatcherState.startTracking(event, this)
-                    cancelOkTapClick()
                 }
             }
             KeyEvent.ACTION_UP -> {
                 keyDispatcherState.handleUpEvent(event)
                 if (event.isTracking && !event.isCanceled) {
-                    when {
-                        isLongPress(event) -> {
-                            resetOkTap()
-                            toggleMenu()
-                        }
-                        okTapDouble -> {
-                            resetOkTap()
-                            toggleInputMode()
-                        }
-                        else -> scheduleOkClick(event.keyCode)
+                    if (isLongPress(event)) {
+                        toggleInputMode()
+                    } else {
+                        sendOkClick(event.keyCode)
                     }
-                } else {
-                    resetOkTap()
                 }
             }
         }
@@ -238,28 +218,6 @@ internal class InsteadActivity: SDLActivity() {
             moveCursor(direction[0], direction[1], speed)
         }
         return true
-    }
-
-    private fun cancelOkTapClick() {
-        val click = okTapClick ?: return
-        uiHandler.removeCallbacks(click)
-        okTapClick = null
-        okTapDouble = true
-    }
-
-    private fun resetOkTap() {
-        okTapClick?.let { uiHandler.removeCallbacks(it) }
-        okTapClick = null
-        okTapDouble = false
-    }
-
-    private fun scheduleOkClick(keyCode: Int) {
-        val click = Runnable {
-            okTapClick = null
-            sendOkClick(keyCode)
-        }
-        okTapClick = click
-        uiHandler.postDelayed(click, ViewConfiguration.getDoubleTapTimeout().toLong())
     }
 
     private fun sendOkClick(keyCode: Int) {

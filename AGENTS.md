@@ -1,5 +1,5 @@
 # Core Rules
-- Language: code and responses in English.
+- Language: code in English, responses in Russian.
 - Output: extremely concise. Code only, no explanations unless requested.
 - Comments: never add unless necessary; never delete existing ones.
 - New file header: `Copyright (c) <year> Boris Timofeev <btimofeev@emunix.org>` + MIT, current year.

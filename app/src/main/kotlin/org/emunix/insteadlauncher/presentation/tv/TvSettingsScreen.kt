@@ -53,7 +53,6 @@ private const val TV_ABOUT_ID = "tv_about"
 private val tvExcludedSettingsIds = setOf(
     PreferencesProvider.PREF_CURSOR_KEY,
     PreferencesProvider.PREF_KEYBOARD_BUTTON_KEY,
-    PreferencesProvider.PREF_BACK_BUTTON_KEY,
     PreferencesProvider.PREF_APP_THEME_KEY,
     PreferencesProvider.PREF_DYNAMIC_COLORS_KEY,
     PreferencesProvider.PREF_UPDATE_REPO_BACKGROUND_KEY,
