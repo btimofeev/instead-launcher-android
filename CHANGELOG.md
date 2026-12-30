@@ -4,6 +4,7 @@
 ### Added
 - Android TV mode
 ### Changed
+- INSTEAD updated to version 3.6.1
 - Default theme and text size are now chosen for the device instead of being fixed for phones
 ### Removed
 - The GL Hack setting

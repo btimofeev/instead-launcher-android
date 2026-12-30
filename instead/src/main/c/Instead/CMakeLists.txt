@@ -37,7 +37,7 @@ set( SOURCES
 
 add_definitions( -DANDROID -DNOMAIN -D_USE_SDL -D_LOCAL_APPDATA -D_HAVE_ICONV )
 add_definitions( -DSDL_ENABLE_OLD_NAMES )
-add_definitions( -DVERSION=\"3.6.0\" -DGAMES_PATH=\"./games/\" -DTHEMES_PATH=\"./themes/\" -DLANG_PATH=\"./lang/\" -DSTEAD_PATH=\"./stead/\" )
+add_definitions( -DVERSION=\"3.6.1\" -DGAMES_PATH=\"./games/\" -DTHEMES_PATH=\"./themes/\" -DLANG_PATH=\"./lang/\" -DSTEAD_PATH=\"./stead/\" )
 add_definitions( -DSDL_JAVA_PACKAGE_PATH=org_libsdl_app )
 
 set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-incompatible-function-pointer-types" )
