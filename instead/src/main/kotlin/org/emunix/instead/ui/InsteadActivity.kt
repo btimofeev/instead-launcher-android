@@ -6,15 +6,22 @@
 
 package org.emunix.instead.ui
 
+import android.content.Context
 import android.content.pm.ActivityInfo
+import android.graphics.Color
 import android.graphics.Point
+import android.os.Build
 import android.os.Bundle
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowInsets
 import android.widget.ImageButton
 import android.widget.RelativeLayout
 import android.widget.Toast
@@ -32,6 +39,7 @@ import org.emunix.instead.core_preferences.preferences_provider.PreferencesProvi
 import org.emunix.instead.core_storage_api.data.Storage
 import org.emunix.instead_api.GameDefaultsApi
 import org.libsdl.app.SDLActivity
+import org.libsdl.app.SDLSurface
 import java.util.*
 import javax.inject.Inject
 
@@ -102,6 +110,9 @@ internal class InsteadActivity: SDLActivity() {
         supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         super.onCreate(savedInstanceState)
 
+        window.decorView.setBackgroundColor(Color.BLACK)
+        findViewById<View>(android.R.id.content)?.setBackgroundColor(Color.BLACK)
+
         game = intent.extras?.getString("game_name")
         playFromBeginning = intent.extras?.getBoolean("play_from_beginning", false) ?: false
 
@@ -130,11 +141,116 @@ internal class InsteadActivity: SDLActivity() {
         }
 
         keyboardLayout.addView(keyboardButton)
+        keyboardLayout.setOnApplyWindowInsetsListener { v, insets ->
+            applyContainerInsets(v as ViewGroup, insets)
+            insets
+        }
         addContentView(keyboardLayout, rlp)
 
         if (prefKeyboardButton == PreferencesProvider.KEYBOARD_DO_NOT_SHOW_BUTTON) {
             keyboardButton.visibility = View.GONE
         }
+    }
+
+    override fun createSDLSurface(context: Context): SDLSurface = InsteadSurface(context)
+
+    private inner class InsteadSurface(context: Context) : SDLSurface(context) {
+        override fun onApplyWindowInsets(v: View, insets: WindowInsets): WindowInsets {
+            val result = super.onApplyWindowInsets(v, insets)
+            applyContainerInsets(v.parent as? ViewGroup, insets)
+            reportNativeInsets(insets)
+            return result
+        }
+
+        @Suppress("DEPRECATION")
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            if (width > 0 && height > 0) {
+                surfaceSize = "${width}x${height}"
+            }
+            super.surfaceChanged(holder, format, width, height)
+            if (!mIsSurfaceReady) return
+            val realMetrics = DisplayMetrics()
+            try {
+                mDisplay.getRealMetrics(realMetrics)
+            } catch (_: Exception) {
+            }
+            if (realMetrics.widthPixels != width || realMetrics.heightPixels != height) {
+                val density = realMetrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT.toFloat()
+                val rate = mDisplay.refreshRate
+                SDLActivity.nativeSetScreenResolution(width, height, width, height, density, rate)
+                SDLActivity.onNativeResize()
+            }
+        }
+    }
+
+    private fun applyContainerInsets(container: ViewGroup?, insets: WindowInsets) {
+        if (container == null) return
+        val applied = appliedInsets(insets)
+        if (container.paddingLeft != applied[0] ||
+                container.paddingTop != applied[2] ||
+                container.paddingRight != applied[1] ||
+                container.paddingBottom != applied[3]) {
+            container.setPadding(applied[0], applied[2], applied[1], applied[3])
+        }
+    }
+
+    private fun reportNativeInsets(insets: WindowInsets) {
+        val report = if (isFullscreenModeActive()) {
+            val combined = combinedInsets(insets)
+            val cutout = cutoutInsets(insets)
+            intArrayOf(
+                    maxOf(0, combined[0] - cutout[0]),
+                    maxOf(0, combined[1] - cutout[1]),
+                    maxOf(0, combined[2] - cutout[2]),
+                    maxOf(0, combined[3] - cutout[3]),
+            )
+        } else {
+            intArrayOf(0, 0, 0, 0)
+        }
+        onNativeInsetsChanged(report[0], report[1], report[2], report[3])
+    }
+
+    private fun appliedInsets(insets: WindowInsets): IntArray =
+            if (isFullscreenModeActive()) cutoutInsets(insets) else combinedInsets(insets)
+
+    private fun isFullscreenModeActive(): Boolean = mFullscreenModeActive
+
+    @Suppress("DEPRECATION")
+    private fun combinedInsets(insets: WindowInsets): IntArray {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val combined = insets.getInsets(
+                    WindowInsets.Type.systemBars() or
+                    WindowInsets.Type.systemGestures() or
+                    WindowInsets.Type.mandatorySystemGestures() or
+                    WindowInsets.Type.tappableElement() or
+                    WindowInsets.Type.displayCutout())
+            return intArrayOf(combined.left, combined.right, combined.top, combined.bottom)
+        }
+        val cutout = cutoutInsets(insets)
+        return intArrayOf(
+                maxOf(insets.systemWindowInsetLeft, cutout[0]),
+                maxOf(insets.systemWindowInsetRight, cutout[1]),
+                maxOf(insets.systemWindowInsetTop, cutout[2]),
+                maxOf(insets.systemWindowInsetBottom, cutout[3]),
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun cutoutInsets(insets: WindowInsets): IntArray {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val cutout = insets.getInsets(WindowInsets.Type.displayCutout())
+            return intArrayOf(cutout.left, cutout.right, cutout.top, cutout.bottom)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val cutout = insets.displayCutout
+            return intArrayOf(
+                    cutout?.safeInsetLeft ?: 0,
+                    cutout?.safeInsetRight ?: 0,
+                    cutout?.safeInsetTop ?: 0,
+                    cutout?.safeInsetBottom ?: 0,
+            )
+        }
+        return intArrayOf(0, 0, 0, 0)
     }
 
     private fun getKeyboardButtonGravity(s: String): Int {
@@ -298,6 +414,9 @@ internal class InsteadActivity: SDLActivity() {
         private const val SPEED_REPEAT_STEP = 4
         private const val MAX_CURSOR_SPEED = 5
 
+        @Volatile
+        private var surfaceSize: String? = null
+
         // This method is called by native instead_launcher.c using JNI.
         @JvmStatic
         fun unlockRotation() {
@@ -306,6 +425,7 @@ internal class InsteadActivity: SDLActivity() {
 
         @JvmStatic
         private fun getScreenSize(): String {
+            surfaceSize?.let { return it }
             val display = mSingleton.windowManager.defaultDisplay
             val size = Point()
             display.getSize(size)
